@@ -2,6 +2,8 @@
 
 这个工具用于给文件夹里的音乐文件自动下载同名 `.lrc` 同步歌词文件和专辑封面图片。
 
+![Web 界面](screenshot.png)
+
 三平台都提供成品，用户不需要安装 Go 环境：
 
 | 成品 | 平台 | 界面 |
@@ -104,15 +106,34 @@ go run . /path/to/music --download --apply
 .\build.ps1       # Windows PowerShell
 ```
 
-单独编译 Windows GUI 版：
+单独编译某个平台（在任意系统上交叉编译均可，`CGO_ENABLED=0` 保证成品无动态库依赖）：
+
+```bash
+# Windows GUI 版（双击运行，自动打开浏览器）
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui" -o match_lrc.exe .
+
+# macOS Apple Silicon
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o match_lrc-mac-arm64 .
+
+# macOS Intel
+CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -o match_lrc-mac-amd64 .
+
+# Linux amd64
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o match_lrc-linux-amd64 .
+
+# Linux arm64（如 NAS）
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o match_lrc-linux-arm64 .
+```
+
+在 Windows PowerShell 里单独编译时，环境变量写法不同，例如编译 Windows GUI 版：
 
 ```powershell
+$env:CGO_ENABLED=0; $env:GOOS="windows"; $env:GOARCH="amd64"
 go build -trimpath -ldflags="-H windowsgui" -o match_lrc.exe .
 ```
 
 资源文件（`rsrc.syso`，图标与 manifest）已预置在项目根目录，Windows 构建时自动内嵌；其它平台构建会忽略它。Web 界面页面在 `web/index.html`，编译时嵌入二进制。
 
-运行测试：`go test ./...`
 
 ## 签名说明
 

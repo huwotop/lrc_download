@@ -10,3 +10,4 @@ dist/
 match_lrc-mac-*
 match_lrc-linux-*
 .tmp-*
+.DS_Store
