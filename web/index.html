@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LRC 歌词同步助手</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6f8; --card: #ffffff; --text: #1c2330; --muted: #6b7686;
+    --border: #e2e7ee; --accent: #2563eb; --accent-hover: #1d4ed8;
+    --green: #15803d; --green-bg: #dcfce7; --red: #b91c1c; --red-bg: #fee2e2;
+    --amber: #b45309; --amber-bg: #fef3c7; --gray-bg: #eef1f5;
+    --log-bg: #111827; --log-text: #d1d5db;
+    --shadow: 0 1px 3px rgba(16,24,40,.08), 0 8px 24px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141b; --card: #171e28; --text: #e6ebf2; --muted: #93a1b3;
+      --border: #26313f; --accent: #3b82f6; --accent-hover: #60a5fa;
+      --green: #4ade80; --green-bg: #14532d; --red: #f87171; --red-bg: #450a0a;
+      --amber: #fbbf24; --amber-bg: #451a03; --gray-bg: #232d3a;
+      --log-bg: #0a0f16; --log-text: #c9d4e3;
+      --shadow: 0 1px 3px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    margin: 0; padding: 28px 18px 40px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 18px;
+  }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px; flex: none;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; font-size: 22px; display: grid; place-items: center;
+    box-shadow: var(--shadow);
+  }
+  h1 { font-size: 21px; margin: 0; letter-spacing: .02em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .spacer { flex: 1; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; box-shadow: var(--shadow);
+    padding: 18px; margin-bottom: 16px;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 14px; }
+  label.field { font-size: 13px; color: var(--muted); flex: none; }
+  input[type=text] {
+    flex: 1; min-width: 220px; padding: 10px 12px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 9px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.18); }
+  input[type=number] {
+    width: 76px; padding: 7px 9px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .check {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 14px;
+    padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px;
+    cursor: pointer; user-select: none; background: var(--bg);
+  }
+  .check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+  button {
+    padding: 10px 18px; font-size: 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.mode { font-weight: 600; }
+  button.mode.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #applyBtn {
+    background: var(--green); border-color: var(--green); color: #fff; font-weight: 700;
+  }
+  #applyBtn:hover:not(:disabled) { color: #fff; filter: brightness(1.08); }
+  #exitBtn { padding: 8px 14px; }
+  #log {
+    background: var(--gray-bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 13px 15px; height: 190px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all; font-size: 13.5px; line-height: 1.7;
+  }
+  .tableWrap { overflow-x: auto; margin-top: 14px; display: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th {
+    text-align: left; color: var(--muted); font-weight: 600; font-size: 12.5px;
+    padding: 8px 10px; border-bottom: 2px solid var(--border); white-space: nowrap;
+  }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); word-break: break-all; vertical-align: top; }
+  tbody tr:hover { background: rgba(127,127,127,.06); }
+  .status { font-weight: 600; white-space: nowrap; color: var(--muted); }
+  .status.ok { color: var(--green); }
+  .status.bad { color: var(--red); }
+  .status.warn { color: var(--amber); }
+  .err { color: var(--red); font-size: 12.5px; }
+  footer { display: flex; align-items: center; font-size: 12.5px; color: var(--muted); padding: 0 4px; }
+  footer a {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: var(--muted); text-decoration: none;
+  }
+  footer a:hover { color: var(--accent); }
+  footer svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+  #picker {
+    display: none; position: fixed; inset: 0; background: rgba(10,15,25,.5);
+    backdrop-filter: blur(2px); z-index: 10;
+  }
+  #pickerBox {
+    background: var(--card); color: var(--text); max-width: 580px;
+    margin: 8vh auto; border-radius: 14px; padding: 18px;
+    max-height: 78vh; display: flex; flex-direction: column; box-shadow: var(--shadow);
+  }
+  #pickerBox h2 { font-size: 16px; margin: 0 0 10px; }
+  #pickerPath {
+    font-size: 13px; word-break: break-all; color: var(--muted);
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 11px; margin-bottom: 10px;
+  }
+  #pickerList {
+    overflow-y: auto; flex: 1; border: 1px solid var(--border); border-radius: 10px;
+  }
+  #pickerList button {
+    display: block; width: 100%; text-align: left; border: 0; border-radius: 0;
+    background: none; padding: 10px 14px; font-size: 14px;
+  }
+  #pickerList button:hover { background: rgba(37,99,235,.09); color: var(--text); }
+  #pickerList .empty { padding: 14px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 640px) {
+    body { padding: 18px 12px 32px; }
+    button.mode { flex: 1; padding: 11px 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">♪</div>
+    <div>
+      <h1>LRC 歌词同步助手</h1>
+      <div class="subtitle">下载同步歌词与专辑封面 · 本地歌词匹配</div>
+    </div>
+    <span class="spacer"></span>
+    <button id="exitBtn">退出</button>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <label class="field" for="folder">目标文件夹</label>
+      <input type="text" id="folder" placeholder="/path/to/music">
+      <button id="browseBtn">浏览…</button>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="recursive">递归子文件夹</label>
+      <label class="check"><input type="checkbox" id="overwrite">覆盖已有文件</label>
+      <label class="field">匹配阈值 <input type="number" id="threshold" value="0.72" step="0.01" min="0" max="1"></label>
+    </div>
+    <div class="row">
+      <button class="mode" data-mode="lyrics">联网下载歌词</button>
+      <button class="mode" data-mode="cover">下载专辑图片</button>
+      <button class="mode" data-mode="local">本地匹配歌词</button>
+      <button id="cancelBtn" disabled>取消</button>
+      <span class="spacer"></span>
+      <button id="applyBtn" style="display:none"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="log">选择文件夹后点上方按钮，先预览匹配结果，确认后再执行。</div>
+    <div class="tableWrap" id="tableWrap">
+      <table>
+        <thead><tr><th>状态</th><th>音乐文件</th><th>来源</th><th>说明</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <a href="https://github.com/huwotop/lrc_download" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      <span>https://github.com/huwotop/lrc_download</span>
+    </a>
+  </footer>
+</div>
+
+<div id="picker">
+  <div id="pickerBox">
+    <h2>选择音乐文件夹</h2>
+    <div id="pickerPath"></div>
+    <div id="pickerList"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="pickerUp">上级目录</button>
+      <span class="spacer"></span>
+      <button id="pickerCancel">取消</button>
+      <button id="pickerSelect" class="mode active">选择此文件夹</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const $ = id => document.getElementById(id);
+let jobId = null, pickerPath = "", pickerParent = "";
+
+async function api(path, options = {}) {
+  options.headers = Object.assign({ "X-Token": token, "Content-Type": "application/json" }, options.headers || {});
+  const resp = await fetch(path, options);
+  if (!resp.ok) throw new Error(await resp.text());
+  return resp.json();
+}
+
+function pillClass(status) {
+  if (["已下载", "已处理", "待下载", "待处理"].includes(status)) return "ok";
+  if (["失败", "已取消"].includes(status)) return "bad";
+  if (["未找到", "未匹配"].includes(status)) return "warn";
+  return "";
+}
+
+function setRunning(running, mode) {
+  document.querySelectorAll("[data-mode]").forEach(b => {
+    b.disabled = running;
+    b.classList.toggle("active", running && b.dataset.mode === mode);
+  });
+  $("cancelBtn").disabled = !running;
+  if (running) $("applyBtn").style.display = "none";
+}
+
+function render(job) {
+  $("log").textContent = job.logs.join("\n") || "处理中…";
+  $("log").scrollTop = $("log").scrollHeight;
+
+  const tbody = $("tbody");
+  tbody.innerHTML = "";
+  for (const r of job.results) {
+    const tr = document.createElement("tr");
+    const tdStatus = document.createElement("td");
+    const pill = document.createElement("span");
+    pill.className = "status " + pillClass(r.status);
+    pill.textContent = (r.status === "已下载" || r.status === "已处理") ? "✓ " + r.status : r.status;
+    tdStatus.appendChild(pill);
+    tr.appendChild(tdStatus);
+    const score = r.score ? "（相似度 " + Math.round(r.score * 100) + "%）" : "";
+    [r.music, (r.source || "-") + score].forEach(text => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    const tdErr = document.createElement("td");
+    tdErr.className = "err";
+    tdErr.textContent = r.err || "";
+    tr.appendChild(tdErr);
+    tbody.appendChild(tr);
+  }
+  $("tableWrap").style.display = job.results.length ? "block" : "none";
+}
+
+async function poll(mode) {
+  try {
+    const job = await api("/api/job?id=" + encodeURIComponent(jobId));
+    render(job);
+    if (job.status === "previewing" || job.status === "applying") {
+      setTimeout(() => poll(mode), 500);
+      return;
+    }
+    setRunning(false);
+    document.querySelectorAll("[data-mode]").forEach(b =>
+      b.classList.toggle("active", b.dataset.mode === mode && job.status === "previewed"));
+    if (job.status === "previewed" && job.count > 0) {
+      const btn = $("applyBtn");
+      btn.textContent = "✓ 确认执行（" + job.count + " 项）";
+      btn.style.display = "";
+    }
+    if (job.status === "error") $("log").textContent += "\n错误: " + job.err;
+    if (job.status === "cancelled") $("log").textContent += "\n已取消。";
+  } catch (e) {
+    setRunning(false);
+    $("log").textContent += "\n请求失败: " + e.message;
+  }
+}
+
+let currentMode = "";
+document.querySelectorAll("[data-mode]").forEach(btn => {
+  btn.onclick = async () => {
+    const folder = $("folder").value.trim();
+    if (!folder) { alert("请先选择文件夹"); return; }
+    const threshold = parseFloat($("threshold").value);
+    if (isNaN(threshold) || threshold < 0 || threshold > 1) { alert("匹配阈值必须是 0~1 之间的小数"); return; }
+    currentMode = btn.dataset.mode;
+    setRunning(true, currentMode);
+    $("log").textContent = "开始处理…";
+    $("tbody").innerHTML = "";
+    $("tableWrap").style.display = "none";
+    try {
+      const resp = await api("/api/preview", {
+        method: "POST",
+        body: JSON.stringify({
+          mode: currentMode, folder,
+          recursive: $("recursive").checked,
+          overwrite: $("overwrite").checked,
+          threshold
+        })
+      });
+      jobId = resp.jobId;
+      poll(currentMode);
+    } catch (e) {
+      setRunning(false);
+      $("log").textContent = "错误: " + e.message;
+    }
+  };
+});
+
+$("applyBtn").onclick = async () => {
+  setRunning(true, currentMode);
+  try {
+    await api("/api/apply", { method: "POST", body: "{}" });
+    poll(currentMode);
+  } catch (e) {
+    setRunning(false);
+    $("log").textContent += "\n错误: " + e.message;
+  }
+};
+
+$("cancelBtn").onclick = () => api("/api/cancel", { method: "POST", body: "{}" }).catch(() => {});
+
+$("exitBtn").onclick = async () => {
+  await api("/api/shutdown", { method: "POST", body: "{}" }).catch(() => {});
+  document.body.innerHTML = "<p style='text-align:center;margin-top:18vh;font-family:sans-serif'>程序已退出，可以关闭此页面。</p>";
+};
+
+async function pickerLoad(path) {
+  const data = await api("/api/browse?path=" + encodeURIComponent(path));
+  pickerPath = data.path;
+  pickerParent = data.parent;
+  $("pickerPath").textContent = data.path || "选择磁盘";
+  $("pickerUp").disabled = !data.parent && !data.path;
+  const list = $("pickerList");
+  list.innerHTML = "";
+  if (!data.dirs.length) list.innerHTML = "<div class='empty'>（无子文件夹）</div>";
+  for (const d of data.dirs) {
+    const b = document.createElement("button");
+    b.textContent = "📁  " + d.name;
+    b.onclick = () => pickerLoad(d.path);
+    list.appendChild(b);
+  }
+}
+$("browseBtn").onclick = async () => {
+  $("picker").style.display = "block";
+  await pickerLoad($("folder").value.trim());
+};
+$("pickerUp").onclick = () => pickerLoad(pickerParent || "/");
+$("pickerCancel").onclick = () => $("picker").style.display = "none";
+$("pickerSelect").onclick = () => {
+  if (pickerPath) $("folder").value = pickerPath;
+  $("picker").style.display = "none";
+};
+$("picker").addEventListener("click", e => {
+  if (e.target === $("picker")) $("picker").style.display = "none";
+});
+
+api("/api/default").then(d => { if (!$("folder").value) $("folder").value = d.cwd || d.home; }).catch(() => {});
+</script>
+</body>
+</html>
